@@ -1,0 +1,300 @@
+<title>每月主題成長手帳</title>
+<meta name="claude:search" content="手機版網頁小工具，整理 2 到 3 歲孩子每個月的主題、學習目標、推薦繪本、玩教具與親子遊玩地點。可以點選編輯每個月的內容、新增或刪除月份、勾選已完成目標，並可複製備份與還原。類似育兒月曆或幼兒學習計畫手帳。">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Huninn&family=Noto+Sans+TC:wght@400;500;700&display=swap">
+<style>
+/* Layout: sticky header, month chip strip, one big month card, bottom tab bar. Each month carries its own hue. */
+:root{
+  --bg:#f3f6f2; --surface:#ffffff; --fg:#23302a; --muted:#66756c; --line:#dde5dd;
+  --h:4;
+  --tint:hsl(var(--h) 75% 94%); --soft:hsl(var(--h) 60% 88%); --strong:hsl(var(--h) 55% 34%); --mid:hsl(var(--h) 65% 52%); --on-mid:#fff;
+  --danger:#b3261e; --overlay:rgba(20,30,25,.45);
+  --display:"Huninn","Noto Sans TC",system-ui,sans-serif; --body:"Noto Sans TC",system-ui,-apple-system,sans-serif;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#121815; --surface:#1c2420; --fg:#e8efe9; --muted:#9aaba1; --line:#2c3730;
+  --tint:hsl(var(--h) 28% 19%); --soft:hsl(var(--h) 30% 26%); --strong:hsl(var(--h) 75% 78%); --mid:hsl(var(--h) 55% 55%); --on-mid:#10140f;
+  --danger:#ff9a90; --overlay:rgba(0,0,0,.6); color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#121815; --surface:#1c2420; --fg:#e8efe9; --muted:#9aaba1; --line:#2c3730;
+  --tint:hsl(var(--h) 28% 19%); --soft:hsl(var(--h) 30% 26%); --strong:hsl(var(--h) 75% 78%); --mid:hsl(var(--h) 55% 55%); --on-mid:#10140f;
+  --danger:#ff9a90; --overlay:rgba(0,0,0,.6); color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font-family:var(--body);font-size:16px;line-height:1.55;
+  padding-inline:max(16px,env(safe-area-inset-left,0px)) max(16px,env(safe-area-inset-right,0px));padding-block:0 96px;margin:0}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--bg)}
+button{font:inherit;color:inherit;cursor:pointer}
+input,textarea{font:inherit;color:var(--fg)}
+:focus-visible{outline:3px solid var(--mid);outline-offset:2px}
+.wrap{max-width:560px;margin:0 auto}
+
+header{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);padding:14px 0 10px}
+.kicker{font-size:13px;letter-spacing:.08em;color:var(--muted);margin:0}
+h1{font-family:var(--display);font-weight:400;font-size:26px;line-height:1.25;margin:2px 0 0;text-wrap:balance}
+
+.strip{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x proximity;padding:10px 0 12px;margin-inline:-4px;padding-inline:4px;scrollbar-width:none}
+.strip::-webkit-scrollbar{display:none}
+.chip{flex:0 0 auto;scroll-snap-align:center;min-width:52px;min-height:48px;border:2px solid var(--line);background:var(--surface);border-radius:16px;padding:4px 12px;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.15;--h:inherit}
+.chip b{font-family:var(--display);font-weight:400;font-size:19px}
+.chip small{font-size:11px;color:var(--muted)}
+.chip[aria-current="true"]{background:var(--mid);border-color:var(--mid);color:var(--on-mid)}
+.chip[aria-current="true"] small{color:inherit;opacity:.85}
+.chip .dot{width:7px;height:7px;border-radius:50%;background:var(--mid);margin-top:2px}
+.chip[aria-current="true"] .dot{background:var(--on-mid)}
+
+.card{background:var(--surface);border:1px solid var(--line);border-radius:24px;overflow:hidden}
+.hero{background:var(--tint);padding:20px 18px 18px;position:relative}
+.hero .row{display:flex;gap:12px;align-items:flex-start;justify-content:space-between}
+.mnum{font-family:var(--display);font-size:15px;color:var(--strong);margin:0}
+.theme{font-family:var(--display);font-weight:400;font-size:30px;line-height:1.2;margin:2px 0 10px;color:var(--fg);text-wrap:balance}
+.pills{display:flex;gap:8px;flex-wrap:wrap}
+.pill{font-size:14px;border-radius:999px;padding:3px 12px;background:var(--surface);color:var(--strong);border:1px solid var(--soft)}
+.pill.ms{background:var(--mid);color:var(--on-mid);border-color:var(--mid);font-weight:500}
+.btn{border:2px solid var(--line);background:var(--surface);border-radius:14px;min-height:44px;padding:8px 16px;font-weight:500}
+.btn.primary{background:var(--mid);border-color:var(--mid);color:var(--on-mid)}
+.btn.danger{color:var(--danger);border-color:var(--danger);background:transparent}
+.btn.sm{min-height:40px;padding:6px 14px}
+.edit{flex:0 0 auto}
+
+.sec{padding:18px 18px 4px}
+.sec h2{font-size:14px;letter-spacing:.08em;font-weight:700;color:var(--strong);margin:0 0 10px;display:flex;align-items:center;gap:8px}
+.sec h2::before{content:"";width:10px;height:10px;border-radius:3px;background:var(--mid)}
+.goal{display:flex;gap:12px;align-items:flex-start;width:100%;text-align:left;background:none;border:0;padding:8px 0;min-height:48px}
+.box{flex:0 0 26px;height:26px;border-radius:8px;border:2px solid var(--mid);margin-top:1px;display:grid;place-items:center;color:var(--on-mid)}
+.goal[aria-pressed="true"] .box{background:var(--mid)}
+.goal[aria-pressed="true"] .box::after{content:"";width:6px;height:12px;border:solid currentColor;border-width:0 3px 3px 0;transform:rotate(45deg) translate(-1px,-1px)}
+.goal[aria-pressed="true"] span:last-child{color:var(--muted);text-decoration:line-through;text-decoration-color:var(--soft)}
+.goal span:last-child{min-width:0;overflow-wrap:anywhere}
+.tags{display:flex;flex-wrap:wrap;gap:8px;margin:0;padding:0;list-style:none}
+.tags li{background:var(--tint);border-radius:12px;padding:7px 12px;min-width:0;overflow-wrap:anywhere}
+.places{margin:0;padding:0;list-style:none;display:grid;gap:8px}
+.places li{border-left:4px solid var(--mid);background:var(--tint);border-radius:4px 12px 12px 4px;padding:8px 12px;overflow-wrap:anywhere}
+.empty{color:var(--muted);font-size:15px;margin:0 0 6px}
+.sec:last-of-type{padding-bottom:20px}
+.pager{display:flex;gap:10px;padding:0 18px 18px}
+.pager .btn{flex:1;min-width:0}
+
+.list{display:grid;gap:10px;margin-top:6px}
+.row{display:grid;grid-template-columns:auto 1fr;gap:14px;align-items:center;text-align:left;width:100%;background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:12px 14px;min-height:64px}
+.row .n{font-family:var(--display);font-size:20px;width:48px;height:48px;border-radius:14px;background:var(--tint);color:var(--strong);display:grid;place-items:center}
+.row .t{font-weight:700;overflow-wrap:anywhere}
+.row .s{font-size:14px;color:var(--muted)}
+.prog{height:6px;border-radius:3px;background:var(--soft);margin-top:6px;overflow:hidden}
+.prog i{display:block;height:100%;background:var(--mid)}
+.add{margin-top:12px;width:100%;border-style:dashed}
+
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:20px;padding:16px;margin-top:12px}
+.panel h2{font-family:var(--display);font-weight:400;font-size:20px;margin:0 0 4px}
+.panel p{margin:0 0 12px;color:var(--muted);font-size:15px}
+textarea,input[type=text]{width:100%;border:2px solid var(--line);border-radius:12px;background:var(--bg);padding:10px 12px;min-height:46px}
+textarea{min-height:120px;font-size:13px;font-family:ui-monospace,monospace;resize:vertical}
+.btns{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}
+
+nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--surface);border-top:1px solid var(--line);
+  padding:6px max(10px,env(safe-area-inset-right,0px)) calc(6px + env(safe-area-inset-bottom,0px)) max(10px,env(safe-area-inset-left,0px))}
+nav.tabs .in{max-width:560px;margin:0 auto;display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.tab{border:0;background:none;border-radius:14px;min-height:52px;font-weight:500;color:var(--muted);font-size:15px}
+.tab[aria-selected="true"]{background:var(--tint);color:var(--strong);font-weight:700}
+
+.sheet-bg{position:fixed;inset:0;background:var(--overlay);z-index:20;display:flex;align-items:flex-end;justify-content:center}
+.sheet{background:var(--bg);width:100%;max-width:560px;max-height:94%;border-radius:24px 24px 0 0;display:flex;flex-direction:column;min-height:0}
+.sheet-h{padding:16px 18px 8px;display:flex;justify-content:space-between;align-items:center;gap:10px}
+.sheet-h h2{font-family:var(--display);font-weight:400;font-size:22px;margin:0}
+.sheet-b{overflow-y:auto;padding:0 18px 12px;min-height:0;overscroll-behavior:contain}
+.sheet-f{display:flex;gap:10px;padding:12px 18px calc(12px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--line);background:var(--surface)}
+.sheet-f .btn{flex:1}
+label.l,.lbl{display:block;font-size:14px;font-weight:700;color:var(--strong);margin:16px 0 6px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.two>div{min-width:0}
+.er{display:flex;gap:8px;margin-bottom:8px}
+.er input{flex:1;min-width:0}
+.x{flex:0 0 46px;min-height:46px;border:2px solid var(--line);background:var(--surface);border-radius:12px;font-size:20px;line-height:1;color:var(--muted)}
+.hint{font-size:13px;color:var(--muted);margin:4px 0 0}
+.toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--fg);color:var(--bg);padding:10px 18px;border-radius:999px;z-index:30;font-size:15px;max-width:90%}
+@media (prefers-reduced-motion:no-preference){.card{animation:in .25s ease-out}@keyframes in{from{opacity:.4;transform:translateY(6px)}}}
+</style>
+
+<div class="wrap">
+  <header>
+    <p class="kicker" id="kicker"></p>
+    <h1 id="title"></h1>
+  </header>
+  <main id="main"></main>
+</div>
+<nav class="tabs" aria-label="主選單"><div class="in" role="tablist">
+  <button class="tab" role="tab" id="tab-month" data-tab="month">月份</button>
+  <button class="tab" role="tab" id="tab-all" data-tab="all">年度總覽</button>
+  <button class="tab" role="tab" id="tab-set" data-tab="set">設定備份</button>
+</div></nav>
+<div id="layer"></div>
+<div id="toast" class="toast" hidden></div>
+
+<script>
+const DEFAULT = {"title": "2027 年每月主題｜2～3 歲", "months": [{"id": "m1", "month": "1月", "age": "2Y2M", "theme": "暖暖過新年", "note": "", "hue": 4, "goals": [{"t": "聽懂 2 個步驟的簡單指令（如：拿紅包、給阿公）", "d": false}, {"t": "辨認常見家庭稱謂與日常物品", "d": false}], "books": ["節慶翻翻書", "認識家人的圖畫書"], "toys": ["紅色/金色大積木", "配對字卡", "敲擊樂器(鑼鼓)"], "places": ["迪化街/大稻埕（感受年味）", "信義親子館（復古懷舊風）"]}, {"id": "m2", "month": "2月", "age": "2Y3M", "theme": "我的身體與五感", "note": "", "hue": 335, "goals": [{"t": "指出 6 個以上身體部位（眼、耳、鼻、口、手、腳、肚子等）", "d": false}, {"t": "開始用詞彙表達基本感受（餓、累、痛、冷/熱）", "d": false}], "books": ["《From Head to Toe》", "人體機關翻翻書"], "toys": ["觸覺球", "感官配對箱", "大鏡子模仿遊戲"], "places": ["台北各區親子館（感統與攀爬區）", "信誼小太陽親子館"]}, {"id": "m3", "month": "3月", "age": "2Y4M", "theme": "花園與小昆蟲", "note": "", "hue": 125, "goals": [{"t": "雙腳向前跳、能跨過低矮障礙物", "d": false}, {"t": "擴充指物命名的詞彙庫，能說出常見動植物名稱", "d": false}], "books": ["《好餓的毛毛蟲》", "花園與昆蟲認知書"], "toys": ["放大鏡", "昆蟲模型", "彩色串珠/毛毛蟲穿線板"], "places": ["台北典藏植物園", "大安森林公園", "台灣昆蟲館"]}, {"id": "m4", "month": "4月", "age": "2Y5M", "theme": "交通工具大集合", "note": "", "hue": 215, "goals": [{"t": "理解空間與因果關係（車子開進隧道、按按鈕會發聲）", "d": false}, {"t": "開始出現「誰的、我的、大的、小的」等屬性詞彙", "d": false}], "books": ["交通工具音效書", "軌道車主題繪本"], "toys": ["木頭軌道車組", "交通號誌積木", "紅綠燈配對"], "places": ["士林親子館（交通主題區）", "臺博館鐵道部園區"]}, {"id": "m5", "month": "5月", "age": "2Y6M", "theme": "美味食物與餐桌", "note": "2歲半里程碑", "hue": 30, "goals": [{"t": "2 歲半前逐步建立基礎顏色辨識（先從紅、黃、藍、綠開始指認）", "d": false}, {"t": "理解「吃飽/還要」、「自己吃」等生活常規", "d": false}], "books": ["《小熊維尼吃飯囉》", "切切樂主題認知書"], "toys": ["木製蔬果切切樂", "家家酒餐具", "黏土捏塑"], "places": ["聖瑪莉丹麥麵包莊園（烘焙體驗）", "親子廚房或市場探索"]}, {"id": "m6", "month": "6月", "age": "2Y7M", "theme": "清涼玩水與海洋", "note": "", "hue": 190, "goals": [{"t": "理解「多與少」、「滿與空」的具體概念（倒水操作）", "d": false}, {"t": "練習手眼協調與手指精細抓握力", "d": false}], "books": ["《小金魚逃走了》", "海底世界翻翻書"], "toys": ["戲水玩具", "海綿與量杯（倒水練習）", "釣魚遊戲"], "places": ["台北自來水園區", "大安親子館（海底隧道）", "Xpark"]}, {"id": "m7", "month": "7月", "age": "2Y8M", "theme": "色彩與形狀魔法", "note": "", "hue": 275, "goals": [{"t": "穩定辨認常見顏色，並開始嘗試形狀配對與分類（圓形、方形、三角形）", "d": false}, {"t": "練習依顏色或形狀做簡單歸類", "d": false}], "books": ["《小黃點》", "《Brown Bear》", "顏色變變翻翻書"], "toys": ["形狀配對盒", "彩色透光片", "手指膏塗鴉"], "places": ["台北市立美術館兒藝中心", "中山親子館（螢光塗鴉）"]}, {"id": "m8", "month": "8月", "age": "2Y9M", "theme": "動物王國大探險", "note": "", "hue": 85, "goals": [{"t": "能進行簡單物品配對（實物與圖片、動物與影子/寶寶）", "d": false}, {"t": "能回答「這是什麼？」並說出 3～5 個字的短句", "d": false}], "books": ["《Dear Zoo》", "農場與野生動物圖鑑"], "toys": ["動物拼圖", "木製動物模型", "動物影子配對卡"], "places": ["臺北市立動物園（木柵）", "內湖白石湖休閒農場"]}, {"id": "m9", "month": "9月", "age": "2Y10M", "theme": "生活自理小幫手", "note": "", "hue": 165, "goals": [{"t": "練習穿脫寬鬆衣物/鞋襪、自己擦手與收拾玩具", "d": false}, {"t": "理解生活順序（先洗手再吃飯、吃完再刷牙）", "d": false}], "books": ["兔寶寶生活自理翻翻書（《來幫忙》、《衣服》）"], "toys": ["蒙特梭利穿衣忙碌板", "收納分類籃", "小掃把組"], "places": ["萬華親子館（模擬超市與生活區）", "居家日常實作"]}, {"id": "m10", "month": "10月", "age": "2Y11M", "theme": "情緒與好朋友", "note": "", "hue": 50, "goals": [{"t": "辨識基本情緒表情（開心、生氣、難過、害怕）", "d": false}, {"t": "3 歲前逐步發展單腳站立與單腳跳躍的平衡感", "d": false}, {"t": "開始學習「等一下、輪流、借你」等互動規則", "d": false}], "books": ["情緒臉譜繪本", "《我的感覺》系列"], "toys": ["情緒表情磁鐵書", "角色扮演玩偶", "雙人合作積木"], "places": ["大同親子館（角色扮演區）", "鄰近公園共融遊戲場"]}, {"id": "m11", "month": "11月", "age": "滿 3 歲", "theme": "我長大了！生日慶典", "note": "3歲里程碑", "hue": 310, "goals": [{"t": "3 歲前會單腳跳、能穩健上下樓梯（一步一階或交替）", "d": false}, {"t": "唱數 1～5 或 1～10，並開始理解「幾個」的數量對應（1～3 個）", "d": false}, {"t": "能說出自己的名字與年齡", "d": false}], "books": ["《我長大了》認知翻翻書", "生日派對繪本"], "toys": ["生日蛋糕切切樂", "數字拼圖", "黏土做蛋糕"], "places": ["兒童新樂園（3歲可玩更多設施）", "全家抓周/慶生寫真"]}, {"id": "m12", "month": "12月", "age": "3Y1M", "theme": "冬日音樂與星空", "note": "", "hue": 240, "goals": [{"t": "辨別聲音強弱（大聲/小聲）與節奏快慢", "d": false}, {"t": "理解簡單時間與作息概念（白天/黑夜、早上/晚上）", "d": false}], "books": ["聖誕節立體書", "古典音樂有聲繪本"], "toys": ["木琴", "沙鈴", "手搖鈴", "夜光星星貼紙"], "places": ["臺北市立天文館", "信義區聖誕樹與街頭藝人音樂欣賞"]}]};
+const KEY = 'monthly-theme-planner-v1';
+let S, cur = 0, tab = 'month', draft = null, confirmDel = false, confirmReset = false;
+
+function load(){
+  try { const r = localStorage.getItem(KEY); if (r) { const d = JSON.parse(r); if (d && Array.isArray(d.months) && d.months.length) return d; } } catch(e){}
+  return JSON.parse(JSON.stringify(DEFAULT));
+}
+function save(){ try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e){} }
+S = load();
+{ const now = new Date(); if (now.getFullYear() === 2027) cur = Math.min(now.getMonth(), S.months.length - 1); }
+
+const $ = s => document.querySelector(s);
+const esc = t => String(t ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const monthNum = m => (String(m.month).match(/\d+/) || [''])[0];
+const monthLabel = m => /^\d+\s*月$/.test(m.month) ? monthNum(m) + ' 月' : m.month;
+const doneCount = m => m.goals.filter(g => g.d).length;
+function toast(t){ const el = $('#toast'); el.textContent = t; el.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => el.hidden = true, 2200); }
+
+function render(){
+  $('#title').textContent = S.title;
+  $('#kicker').textContent = S.months.length + ' 個月主題 · 點選任一項目都能修改';
+  document.querySelectorAll('.tab').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === tab));
+  $('#main').innerHTML = tab === 'month' ? monthView() : tab === 'all' ? allView() : setView();
+  $('#layer').innerHTML = draft ? sheet() : '';
+  if (tab === 'month') { const c = document.querySelector('.chip[aria-current="true"]'); if (c && c.scrollIntoView) { const st = $('.strip'); st.scrollLeft = c.offsetLeft - st.clientWidth / 2 + c.offsetWidth / 2; } }
+}
+
+function monthView(){
+  const m = S.months[cur]; if (!m) return '';
+  const chips = S.months.map((x, i) => `<button class="chip" style="--h:${x.hue}" data-go="${i}" aria-current="${i === cur}" aria-label="${esc(x.theme)}"><b>${esc(monthNum(x) || x.month)}</b><small>月</small>${x.note ? '<i class="dot"></i>' : ''}</button>`).join('');
+  const goals = m.goals.length ? m.goals.map((g, i) => `<button class="goal" data-goal="${i}" aria-pressed="${!!g.d}"><span class="box"></span><span>${esc(g.t)}</span></button>`).join('') : '<p class="empty">還沒有目標，按「編輯」新增。</p>';
+  const tags = (a, cls) => a.length ? `<ul class="${cls}">${a.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : '<p class="empty">尚未填寫。</p>';
+  const prev = S.months[cur - 1], next = S.months[cur + 1];
+  return `<div class="strip" role="group" aria-label="選擇月份">${chips}</div>
+  <article class="card" style="--h:${m.hue}">
+    <div class="hero"><div class="row"><div>
+      <p class="mnum">${esc(monthLabel(m))}${m.age ? ' · ' + esc(m.age) : ''}</p>
+      <h2 class="theme">${esc(m.theme) || '（未命名主題）'}</h2>
+      <div class="pills">${m.age ? `<span class="pill">月齡 ${esc(m.age)}</span>` : ''}${m.note ? `<span class="pill ms">${esc(m.note)}</span>` : ''}<span class="pill">目標 ${doneCount(m)}/${m.goals.length}</span></div>
+    </div><button class="btn primary edit" data-edit="${cur}">編輯</button></div></div>
+    <section class="sec"><h2>階段認知與動作學習目標</h2>${goals}</section>
+    <section class="sec"><h2>推薦繪本方向</h2>${tags(m.books, 'tags')}</section>
+    <section class="sec"><h2>搭配玩教具</h2>${tags(m.toys, 'tags')}</section>
+    <section class="sec"><h2>建議遊玩地點</h2>${tags(m.places, 'places')}</section>
+    <div class="pager">
+      <button class="btn" data-go="${cur - 1}" ${prev ? '' : 'disabled'}>${prev ? '← ' + esc(monthLabel(prev)) : '　'}</button>
+      <button class="btn" data-go="${cur + 1}" ${next ? '' : 'disabled'}>${next ? esc(monthLabel(next)) + ' →' : '　'}</button>
+    </div>
+  </article>`;
+}
+
+function allView(){
+  const rows = S.months.map((m, i) => {
+    const p = m.goals.length ? Math.round(doneCount(m) / m.goals.length * 100) : 0;
+    return `<button class="row" style="--h:${m.hue}" data-go="${i}" data-open="1"><span class="n">${esc(monthNum(m) || '·')}</span><span><div class="t">${esc(m.theme) || '（未命名主題）'}</div><div class="s">${esc(m.age)}${m.note ? ' · ' + esc(m.note) : ''} · 目標 ${doneCount(m)}/${m.goals.length}</div><div class="prog"><i style="width:${p}%"></i></div></span></button>`;
+  }).join('');
+  return `<div class="list">${rows}</div><button class="btn add" data-add="1">＋ 新增月份</button>`;
+}
+
+function setView(){
+  return `<div class="panel"><h2>頁面標題</h2><p>修改最上方顯示的標題。</p>
+    <input type="text" id="s-title" value="${esc(S.title)}" aria-label="頁面標題"><div class="btns"><button class="btn primary sm" data-savetitle="1">儲存標題</button></div></div>
+  <div class="panel"><h2>備份資料</h2><p>資料只存在這支手機的瀏覽器裡。換手機或清除瀏覽器資料前，先複製下面的備份文字，貼到備忘錄保存。</p>
+    <textarea id="s-backup" readonly aria-label="備份文字">${esc(JSON.stringify(S))}</textarea>
+    <div class="btns"><button class="btn primary sm" data-copy="1">複製備份</button></div></div>
+  <div class="panel"><h2>還原資料</h2><p>把先前複製的備份文字貼在這裡，會取代目前的全部內容。</p>
+    <textarea id="s-import" placeholder="在這裡貼上備份文字" aria-label="貼上備份文字"></textarea>
+    <div class="btns"><button class="btn sm" data-import="1">還原</button></div></div>
+  <div class="panel"><h2>重設為原始內容</h2><p>回到 Excel 匯入時的 12 個月內容，你修改過的都會消失。</p>
+    ${confirmReset ? `<div class="btns"><button class="btn danger sm" data-reset="yes">確定重設</button><button class="btn sm" data-reset="no">取消</button></div>` : `<div class="btns"><button class="btn danger sm" data-reset="ask">重設</button></div>`}</div>`;
+}
+
+function listEditor(key, label, hint){
+  const a = draft[key];
+  return `<div class="lbl">${label}</div>${a.map((v, i) => `<div class="er"><input type="text" id="e-${key}-${i}" data-k="${key}" data-i="${i}" value="${esc(typeof v === 'string' ? v : v.t)}" aria-label="${label} ${i + 1}"><button class="x" data-rm="${key}:${i}" aria-label="刪除這一項">×</button></div>`).join('')}
+  <button class="btn sm" data-addrow="${key}">＋ 新增一項</button>${hint ? `<p class="hint">${hint}</p>` : ''}`;
+}
+function sheet(){
+  const isNew = draft.isNew;
+  return `<div class="sheet-bg" data-bg="1"><div class="sheet" role="dialog" aria-modal="true" aria-label="編輯月份" style="--h:${draft.m.hue}">
+    <div class="sheet-h"><h2>${isNew ? '新增月份' : '編輯 ' + esc(monthLabel(draft.m))}</h2></div>
+    <div class="sheet-b">
+      <div class="two"><div><label class="l" for="e-month">月份名稱</label><input type="text" id="e-month" value="${esc(draft.m.month)}"></div>
+      <div><label class="l" for="e-age">月齡</label><input type="text" id="e-age" value="${esc(draft.m.age)}" placeholder="例：2Y2M"></div></div>
+      <label class="l" for="e-theme">每月核心主題</label><input type="text" id="e-theme" value="${esc(draft.m.theme)}">
+      <label class="l" for="e-note">里程碑標籤（可留空）</label><input type="text" id="e-note" value="${esc(draft.m.note)}" placeholder="例：2歲半里程碑">
+      ${listEditor('goals', '學習目標')}
+      ${listEditor('books', '推薦繪本')}
+      ${listEditor('toys', '搭配玩教具')}
+      ${listEditor('places', '建議遊玩地點')}
+      ${isNew ? '' : `<div style="margin-top:24px">${confirmDel ? `<p class="hint" style="margin-bottom:8px">確定要刪除「${esc(draft.m.theme || draft.m.month)}」嗎？</p><div class="btns"><button class="btn danger sm" data-del="yes">確定刪除</button><button class="btn sm" data-del="no">先不要</button></div>` : `<button class="btn danger sm" data-del="ask">刪除這個月</button>`}</div>`}
+    </div>
+    <div class="sheet-f"><button class="btn" data-cancel="1">取消</button><button class="btn primary" data-ok="1">儲存</button></div>
+  </div></div>`;
+}
+
+function readDraft(){
+  if (!draft) return;
+  const v = id => { const e = document.getElementById(id); return e ? e.value : null; };
+  const set = (k, id) => { const x = v(id); if (x !== null) draft.m[k] = x.trim(); };
+  set('month', 'e-month'); set('age', 'e-age'); set('theme', 'e-theme'); set('note', 'e-note');
+  ['goals', 'books', 'toys', 'places'].forEach(k => {
+    draft[k] = draft[k].map((it, i) => { const x = v(`e-${k}-${i}`); if (x === null) return it; return k === 'goals' ? { t: x, d: it.d } : x; });
+  });
+}
+function openEdit(i){
+  const m = S.months[i];
+  draft = { idx: i, m: { id: m.id, month: m.month, age: m.age, theme: m.theme, note: m.note, hue: m.hue },
+    goals: m.goals.map(g => ({ ...g })), books: [...m.books], toys: [...m.toys], places: [...m.places] };
+  confirmDel = false; render();
+}
+function openNew(){
+  const n = S.months.length + 1;
+  draft = { isNew: true, idx: S.months.length, m: { id: 'm' + Date.now(), month: n + '月', age: '', theme: '', note: '', hue: (n * 47) % 360 }, goals: [{ t: '', d: false }], books: [''], toys: [''], places: [''] };
+  confirmDel = false; render();
+}
+function commit(){
+  readDraft();
+  const clean = a => a.map(x => typeof x === 'string' ? x.trim() : { t: x.t.trim(), d: x.d }).filter(x => typeof x === 'string' ? x : x.t);
+  const m = { ...draft.m, goals: clean(draft.goals), books: clean(draft.books), toys: clean(draft.toys), places: clean(draft.places) };
+  if (!m.month) m.month = (draft.idx + 1) + '月';
+  if (draft.isNew) { S.months.push(m); cur = S.months.length - 1; } else S.months[draft.idx] = m;
+  save(); draft = null; tab = tab === 'all' ? 'all' : 'month'; render(); toast('已儲存');
+}
+
+document.addEventListener('click', e => {
+  const t = e.target.closest('button'); if (!t) { if (e.target.dataset && e.target.dataset.bg && draft) { readDraft(); } return; }
+  const d = t.dataset;
+  if (d.tab) { tab = d.tab; confirmReset = false; window.scrollTo(0, 0); return render(); }
+  if (d.go !== undefined) { const i = +d.go; if (i >= 0 && i < S.months.length) { cur = i; if (d.open) tab = 'month'; window.scrollTo(0, 0); render(); } return; }
+  if (d.goal !== undefined) { const g = S.months[cur].goals[+d.goal]; g.d = !g.d; save(); const y = window.scrollY; render(); window.scrollTo(0, y); return; }
+  if (d.edit !== undefined) return openEdit(+d.edit);
+  if (d.add) return openNew();
+  if (d.cancel) { draft = null; return render(); }
+  if (d.ok) return commit();
+  if (d.addrow) { readDraft(); draft[d.addrow].push(d.addrow === 'goals' ? { t: '', d: false } : ''); render(); const a = draft[d.addrow]; const el = document.getElementById(`e-${d.addrow}-${a.length - 1}`); if (el) el.focus(); return; }
+  if (d.rm) { readDraft(); const [k, i] = d.rm.split(':'); draft[k].splice(+i, 1); render(); return; }
+  if (d.del) {
+    if (d.del === 'ask') { readDraft(); confirmDel = true; return render(); }
+    if (d.del === 'no') { readDraft(); confirmDel = false; return render(); }
+    if (S.months.length <= 1) { confirmDel = false; render(); return toast('至少要保留一個月'); }
+    S.months.splice(draft.idx, 1); cur = Math.max(0, Math.min(cur, S.months.length - 1)); save(); draft = null; confirmDel = false; render(); return toast('已刪除');
+  }
+  if (d.savetitle) { const v = $('#s-title').value.trim(); if (v) { S.title = v; save(); render(); toast('標題已更新'); } return; }
+  if (d.copy) {
+    const ta = $('#s-backup'); const txt = ta.value;
+    const fallback = () => { ta.focus(); ta.select(); toast('已選取，請長按選「拷貝」'); };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(() => toast('已複製備份'), fallback); else fallback();
+    return;
+  }
+  if (d.import) {
+    const txt = $('#s-import').value.trim(); if (!txt) return toast('請先貼上備份文字');
+    try { const o = JSON.parse(txt); if (!o || !Array.isArray(o.months) || !o.months.length) throw 0;
+      o.months.forEach(m => { m.goals = (m.goals || []).map(g => typeof g === 'string' ? { t: g, d: false } : g); ['books','toys','places'].forEach(k => m[k] = m[k] || []); m.hue = m.hue ?? 150; m.note = m.note || ''; m.age = m.age || ''; m.theme = m.theme || ''; m.month = m.month || ''; m.id = m.id || 'm' + Math.random().toString(36).slice(2); });
+      S = { title: o.title || DEFAULT.title, months: o.months }; cur = 0; save(); render(); toast('已還原'); }
+    catch(err){ toast('備份文字格式不正確'); }
+    return;
+  }
+  if (d.reset) {
+    if (d.reset === 'ask') { confirmReset = true; return render(); }
+    if (d.reset === 'no') { confirmReset = false; return render(); }
+    S = JSON.parse(JSON.stringify(DEFAULT)); cur = 0; confirmReset = false; save(); render(); return toast('已重設');
+  }
+});
+render();
+</script>
