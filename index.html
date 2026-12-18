@@ -66,7 +66,10 @@ h1{font-family:var(--display);font-weight:400;font-size:26px;line-height:1.25;ma
 .goal[aria-pressed="true"] .box::after{content:"";width:6px;height:12px;border:solid currentColor;border-width:0 3px 3px 0;transform:rotate(45deg) translate(-1px,-1px)}
 .goal[aria-pressed="true"] span:last-child{color:var(--muted);text-decoration:line-through;text-decoration-color:var(--soft)}
 .goal span:last-child{min-width:0;overflow-wrap:anywhere}
-.gl{display:block;font-size:13px;font-weight:700;color:var(--strong);letter-spacing:.04em}
+.gl{font-size:13px;font-weight:700;color:var(--strong);letter-spacing:.04em;margin:10px 0 2px;padding-bottom:2px;border-bottom:1px solid var(--line)}
+.gl:first-child{margin-top:0}
+.gedit{border:1px solid var(--line);background:var(--surface);border-radius:16px;padding:10px;margin-bottom:10px}
+.gedit .gname{font-weight:700;margin-bottom:8px}
 .tags{display:flex;flex-wrap:wrap;gap:8px;margin:0;padding:0;list-style:none}
 .tags li{background:var(--tint);border-radius:12px;padding:7px 12px;min-width:0;overflow-wrap:anywhere}
 .places{margin:0;padding:0;list-style:none;display:grid;gap:8px}
@@ -137,8 +140,8 @@ const KEY = 'monthly-theme-planner-v1';
 let S, cur = 0, tab = 'month', draft = null, confirmDel = false, confirmReset = false;
 
 function load(){
-  try { const r = localStorage.getItem(KEY); if (r) { const d = JSON.parse(r); if (d && Array.isArray(d.months) && d.months.length) return d; } } catch(e){}
-  return JSON.parse(JSON.stringify(DEFAULT));
+  try { const r = localStorage.getItem(KEY); if (r) { const d = JSON.parse(r); if (d && Array.isArray(d.months) && d.months.length) { d.months.forEach(m => m.goals = migrateGoals(m.goals)); return d; } } } catch(e){}
+  const x = JSON.parse(JSON.stringify(DEFAULT)); x.months.forEach(m => m.goals = migrateGoals(m.goals)); return x;
 }
 function save(){ try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e){} }
 S = load();
@@ -148,7 +151,8 @@ const $ = s => document.querySelector(s);
 const esc = t => String(t ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const monthNum = m => (String(m.month).match(/\d+/) || [''])[0];
 const monthLabel = m => /^\d+\s*月$/.test(m.month) ? monthNum(m) + ' 月' : m.month;
-const fmtGoal = t => { const k = String(t).match(/^(檢核|課程)\(([^)]*)\)[：:]\s*(.*)$/s); return k ? `<span class="gl">${k[1]}・${esc(k[2])}</span>${esc(k[3])}` : esc(t); };
+function splitItems(str){ const out=[]; let depth=0, cur=''; for (const ch of str){ if('（('.includes(ch)) depth++; if('）)'.includes(ch)) depth--; if(ch==='、' && depth<=0){ out.push(cur.trim()); cur=''; } else cur+=ch; } if(cur.trim()) out.push(cur.trim()); return out.filter(Boolean); }
+function migrateGoals(goals){ const out=[]; (goals||[]).forEach(g=>{ if(typeof g==='string') g={t:g,d:false}; if(g.g!==undefined){ out.push({t:g.t,d:!!g.d,g:g.g}); return; } const k=String(g.t).match(/^(檢核|課程)\(([^)]*)\)[：:]\s*(.*)$/s); if(!k){ out.push({t:g.t,d:!!g.d,g:''}); return; } splitItems(k[3]).forEach(t=>out.push({t,d:!!g.d,g:k[1]+'('+k[2]+')'})); }); return out; }
 const doneCount = m => m.goals.filter(g => g.d).length;
 function toast(t){ const el = $('#toast'); el.textContent = t; el.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => el.hidden = true, 2200); }
 
@@ -164,7 +168,7 @@ function render(){
 function monthView(){
   const m = S.months[cur]; if (!m) return '';
   const chips = S.months.map((x, i) => `<button class="chip" style="--h:${x.hue}" data-go="${i}" aria-current="${i === cur}" aria-label="${esc(x.theme)}"><b>${esc(monthNum(x) || x.month)}</b><small>月</small>${x.note ? '<i class="dot"></i>' : ''}</button>`).join('');
-  const goals = m.goals.length ? m.goals.map((g, i) => `<button class="goal" data-goal="${i}" aria-pressed="${!!g.d}"><span class="box"></span><span>${fmtGoal(g.t)}</span></button>`).join('') : '<p class="empty">還沒有目標，按「編輯」新增。</p>';
+  let lastG = null; const goals = m.goals.length ? m.goals.map((g, i) => { const head = (g.g && g.g !== lastG) ? `<div class="gl">${esc(g.g)}</div>` : ''; lastG = g.g; return head + `<button class="goal" data-goal="${i}" aria-pressed="${!!g.d}"><span class="box"></span><span>${esc(g.t)}</span></button>`; }).join('') : '<p class="empty">還沒有目標，按「編輯」新增。</p>';
   const tags = (a, cls) => a.length ? `<ul class="${cls}">${a.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : '<p class="empty">尚未填寫。</p>';
   const prev = S.months[cur - 1], next = S.months[cur + 1];
   return `<div class="strip" role="group" aria-label="選擇月份">${chips}</div>
@@ -206,6 +210,17 @@ function setView(){
     ${confirmReset ? `<div class="btns"><button class="btn danger sm" data-reset="yes">確定重設</button><button class="btn sm" data-reset="no">取消</button></div>` : `<div class="btns"><button class="btn danger sm" data-reset="ask">重設</button></div>`}</div>`;
 }
 
+function goalEditor(){
+  const a = draft.goals; let html = '<div class="lbl">學習目標（每一項各自有勾選欄位）</div>'; let i = 0;
+  while (i < a.length || (i === 0 && !a.length)) {
+    const g = a[i] ? a[i].g : ''; let j = i; while (j < a.length && a[j].g === g) j++;
+    html += `<div class="gedit"><input type="text" class="gname" id="e-gg-${i}" value="${esc(g)}" placeholder="分類名稱，例：檢核(2歲)" aria-label="分類名稱">`;
+    for (let k = i; k < j; k++) html += `<div class="er"><input type="text" id="e-goals-${k}" value="${esc(a[k].t)}" aria-label="目標 ${k + 1}"><button class="x" data-rm="goals:${k}" aria-label="刪除這一項">×</button></div>`;
+    html += `<button class="btn sm" data-addgoal="${j - 1}">＋ 在這個分類新增一項</button></div>`;
+    if (j === i) break; i = j;
+  }
+  return html + `<button class="btn sm" data-addgroup="1">＋ 新增分類</button>`;
+}
 function listEditor(key, label, hint){
   const a = draft[key];
   return `<div class="lbl">${label}</div>${a.map((v, i) => `<div class="er"><input type="text" id="e-${key}-${i}" data-k="${key}" data-i="${i}" value="${esc(typeof v === 'string' ? v : v.t)}" aria-label="${label} ${i + 1}"><button class="x" data-rm="${key}:${i}" aria-label="刪除這一項">×</button></div>`).join('')}
@@ -220,7 +235,7 @@ function sheet(){
       <div><label class="l" for="e-age">月齡</label><input type="text" id="e-age" value="${esc(draft.m.age)}" placeholder="例：2Y2M"></div></div>
       <label class="l" for="e-theme">每月核心主題</label><input type="text" id="e-theme" value="${esc(draft.m.theme)}">
       <label class="l" for="e-note">里程碑標籤（可留空）</label><input type="text" id="e-note" value="${esc(draft.m.note)}" placeholder="例：2歲半里程碑">
-      ${listEditor('goals', '學習目標')}
+      ${goalEditor()}
       ${listEditor('books', '推薦繪本')}
       ${listEditor('toys', '搭配玩教具')}
       ${listEditor('places', '建議遊玩地點')}
@@ -235,8 +250,9 @@ function readDraft(){
   const v = id => { const e = document.getElementById(id); return e ? e.value : null; };
   const set = (k, id) => { const x = v(id); if (x !== null) draft.m[k] = x.trim(); };
   set('month', 'e-month'); set('age', 'e-age'); set('theme', 'e-theme'); set('note', 'e-note');
-  ['goals', 'books', 'toys', 'places'].forEach(k => {
-    draft[k] = draft[k].map((it, i) => { const x = v(`e-${k}-${i}`); if (x === null) return it; return k === 'goals' ? { t: x, d: it.d } : x; });
+  { const a = draft.goals; let i = 0; while (i < a.length) { const gv = v(`e-gg-${i}`); const g = a[i].g; let j = i; while (j < a.length && a[j].g === g) j++; for (let k = i; k < j; k++) { const x = v(`e-goals-${k}`); a[k] = { t: x === null ? a[k].t : x, d: a[k].d, g: gv === null ? a[k].g : gv.trim() }; } i = j; } }
+  ['books', 'toys', 'places'].forEach(k => {
+    draft[k] = draft[k].map((it, i) => { const x = v(`e-${k}-${i}`); return x === null ? it : x; });
   });
 }
 function openEdit(i){
@@ -247,13 +263,13 @@ function openEdit(i){
 }
 function openNew(){
   const n = S.months.length + 1;
-  draft = { isNew: true, idx: S.months.length, m: { id: 'm' + Date.now(), month: n + '月', age: '', theme: '', note: '', hue: (n * 47) % 360 }, goals: [{ t: '', d: false }], books: [''], toys: [''], places: [''] };
+  draft = { isNew: true, idx: S.months.length, m: { id: 'm' + Date.now(), month: n + '月', age: '', theme: '', note: '', hue: (n * 47) % 360 }, goals: [{ t: '', d: false, g: '' }], books: [''], toys: [''], places: [''] };
   confirmDel = false; render();
 }
 function commit(){
   readDraft();
   const clean = a => a.map(x => typeof x === 'string' ? x.trim() : { t: x.t.trim(), d: x.d }).filter(x => typeof x === 'string' ? x : x.t);
-  const m = { ...draft.m, goals: clean(draft.goals), books: clean(draft.books), toys: clean(draft.toys), places: clean(draft.places) };
+  const m = { ...draft.m, goals: draft.goals.map(x => ({ t: x.t.trim(), d: x.d, g: (x.g || '').trim() })).filter(x => x.t), books: clean(draft.books), toys: clean(draft.toys), places: clean(draft.places) };
   if (!m.month) m.month = (draft.idx + 1) + '月';
   if (draft.isNew) { S.months.push(m); cur = S.months.length - 1; } else S.months[draft.idx] = m;
   save(); draft = null; tab = tab === 'all' ? 'all' : 'month'; render(); toast('已儲存');
@@ -269,7 +285,9 @@ document.addEventListener('click', e => {
   if (d.add) return openNew();
   if (d.cancel) { draft = null; return render(); }
   if (d.ok) return commit();
-  if (d.addrow) { readDraft(); draft[d.addrow].push(d.addrow === 'goals' ? { t: '', d: false } : ''); render(); const a = draft[d.addrow]; const el = document.getElementById(`e-${d.addrow}-${a.length - 1}`); if (el) el.focus(); return; }
+  if (d.addgoal !== undefined) { readDraft(); const i = +d.addgoal; draft.goals.splice(i + 1, 0, { t: '', d: false, g: draft.goals[i] ? draft.goals[i].g : '' }); render(); const el = document.getElementById(`e-goals-${i + 1}`); if (el) el.focus(); return; }
+  if (d.addgroup) { readDraft(); draft.goals.push({ t: '', d: false, g: '' }); render(); const el = document.getElementById(`e-gg-${draft.goals.length - 1}`); if (el) el.focus(); return; }
+  if (d.addrow) { readDraft(); draft[d.addrow].push(''); render(); const a = draft[d.addrow]; const el = document.getElementById(`e-${d.addrow}-${a.length - 1}`); if (el) el.focus(); return; }
   if (d.rm) { readDraft(); const [k, i] = d.rm.split(':'); draft[k].splice(+i, 1); render(); return; }
   if (d.del) {
     if (d.del === 'ask') { readDraft(); confirmDel = true; return render(); }
@@ -287,7 +305,7 @@ document.addEventListener('click', e => {
   if (d.import) {
     const txt = $('#s-import').value.trim(); if (!txt) return toast('請先貼上備份文字');
     try { const o = JSON.parse(txt); if (!o || !Array.isArray(o.months) || !o.months.length) throw 0;
-      o.months.forEach(m => { m.goals = (m.goals || []).map(g => typeof g === 'string' ? { t: g, d: false } : g); ['books','toys','places'].forEach(k => m[k] = m[k] || []); m.hue = m.hue ?? 150; m.note = m.note || ''; m.age = m.age || ''; m.theme = m.theme || ''; m.month = m.month || ''; m.id = m.id || 'm' + Math.random().toString(36).slice(2); });
+      o.months.forEach(m => { m.goals = migrateGoals(m.goals); ['books','toys','places'].forEach(k => m[k] = m[k] || []); m.hue = m.hue ?? 150; m.note = m.note || ''; m.age = m.age || ''; m.theme = m.theme || ''; m.month = m.month || ''; m.id = m.id || 'm' + Math.random().toString(36).slice(2); });
       S = { title: o.title || DEFAULT.title, months: o.months }; cur = 0; save(); render(); toast('已還原'); }
     catch(err){ toast('備份文字格式不正確'); }
     return;
@@ -295,7 +313,7 @@ document.addEventListener('click', e => {
   if (d.reset) {
     if (d.reset === 'ask') { confirmReset = true; return render(); }
     if (d.reset === 'no') { confirmReset = false; return render(); }
-    S = JSON.parse(JSON.stringify(DEFAULT)); cur = 0; confirmReset = false; save(); render(); return toast('已重設');
+    S = JSON.parse(JSON.stringify(DEFAULT)); S.months.forEach(m => m.goals = migrateGoals(m.goals)); cur = 0; confirmReset = false; save(); render(); return toast('已重設');
   }
 });
 render();
